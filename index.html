@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>구례군 어린이집 현황</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f0f4f8;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 2rem;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.15);
+        }
+        #app-container {
+            max-width: 1200px;
+            margin: auto;
+            padding: 1rem;
+        }
+        .chart-container {
+            height: 300px;
+            width: 100%;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4">
+    <div id="app-container">
+        <!-- 헤더 섹션 -->
+        <header class="text-center py-12 px-6 bg-white rounded-3xl shadow-lg mb-8">
+            <h1 class="text-5xl font-bold text-gray-800 mb-4 animate-fade-in">구례군 어린이집 현황</h1>
+            <p class="text-xl text-gray-600">제공된 데이터를 기반으로 시각화한 정보입니다.</p>
+        </header>
+
+        <!-- 요약 카드 섹션 -->
+        <div class="grid md:grid-cols-3 gap-6 mb-8">
+            <div class="card text-center">
+                <div class="text-5xl text-blue-500 mb-2">👶</div>
+                <div class="text-3xl font-bold" id="total-centers">0</div>
+                <p class="text-lg text-gray-500">총 어린이집 수</p>
+            </div>
+            <div class="card text-center">
+                <div class="text-5xl text-yellow-500 mb-2">🧸</div>
+                <div class="text-3xl font-bold" id="total-capacity">0</div>
+                <p class="text-lg text-gray-500">총 정원</p>
+            </div>
+            <div class="card text-center">
+                <div class="text-5xl text-green-500 mb-2">👩‍🏫</div>
+                <div class="text-3xl font-bold" id="total-staff">0</div>
+                <p class="text-lg text-gray-500">총 보육교직원 수</p>
+            </div>
+        </div>
+
+        <!-- 유형별 차트 섹션 -->
+        <div class="card mb-8">
+            <h2 class="text-2xl font-bold mb-4">어린이집 유형별 현황</h2>
+            <div class="chart-container">
+                <canvas id="typeChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 필터 및 검색 섹션 -->
+        <div class="card flex flex-col md:flex-row items-center justify-between mb-8">
+            <input type="text" id="search-input" placeholder="어린이집명으로 검색..." class="w-full md:w-auto p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4 md:mb-0">
+            <select id="type-filter" class="w-full md:w-auto p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="전체">모든 유형</option>
+                <option value="국공립">국공립</option>
+                <option value="법인ㆍ단체등">법인ㆍ단체등</option>
+                <option value="민간">민간</option>
+                <option value="가정">가정</option>
+            </select>
+        </div>
+
+        <!-- 데이터 테이블 섹션 -->
+        <div class="card overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200" id="data-table">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">이름</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">유형</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">정원</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">교직원</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">놀이터</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">CCTV</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">통학차량</th>
+                        <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">주소</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200" id="table-body">
+                    <!-- 데이터가 여기에 표시됩니다 -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Chart.js 라이브러리 추가 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        const csvData = `어린이집명,시도명,시군구명,어린이집유형구분,정원수,보육교직원수,소재지도로명주소,어린이집전화번호,어린이집팩스번호,보육실수,놀이터수,CCTV설치수,통학차량운영여부,홈페이지주소,데이터기준일자
+구례어린이집,전라남도,구례군,국공립,80,11,전라남도 구례군 구례읍 택지1길 6-7,061-780-0020,061-783-0021,8,1,8,Y,,2024-02-28
+제일어린이집,전라남도,구례군,국공립,49,10,전라남도 구례군 구례읍 서시천로 58-11,061-783-3091,061-782-0830,4,0,7,Y,,2024-02-23
+자연어린이집,전라남도,구례군,국공립,95,15,전라남도 구례군 구례읍 북교뒷길 32,061-782-5119,061-782-8259,8,1,15,Y,,2024-02-23
+구례원광어린이집,전라남도,구례군,법인ㆍ단체등,121,17,전라남도 구례군 구례읍 섬진강로 72,061-782-3834,,11,1,13,Y,http://www.k-wkd.com/,2024-02-23
+푸른어린이집,전라남도,구례군,민간,70,9,전라남도 구례군 구례읍 봉성로 132,061-783-3665,061-783-3665,5,1,12,Y,,2024-02-23
+해오름어린이집,전라남도,구례군,민간,42,8,전라남도 구례군 구례읍 구례로 492,061-783-1114,061-782-1114,5,1,8,Y,,2024-02-23
+아이사랑어린이집,전라남도,구례군,민간,24,6,전라남도 구례군 구례읍 노고단로 61,061-782-8921,061-782-8921,3,0,6,Y,,2024-02-23
+우리동네어린이집,전라남도,구례군,민간,24,4,전라남도 구례군 구례읍 봉서산로 109,061-783-1892,,2,0,5,N,,2024-02-23
+자연나라어린이집,전라남도,구례군,가정,19,4,전라남도 구례군 구례읍 구례로 496,061-782-7776,061-782-7776,2,0,5,Y,,2024-02-23
+사랑나눔어린이집,전라남도,구례군,가정,19,4,전라남도 구례군 구례읍 동산1길 19-3,061-782-9909,061-782-9909,2,0,3,N,,2024-02-23`;
+
+        function parseCSV(data) {
+            const lines = data.trim().split('\n');
+            const headers = lines[0].split(',');
+            const result = [];
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',');
+                const obj = {};
+                headers.forEach((header, index) => {
+                    obj[header] = values[index];
+                });
+                result.push(obj);
+            }
+            return result;
+        }
+
+        const centers = parseCSV(csvData);
+
+        // 요약 정보 업데이트
+        function updateSummaryCards() {
+            const totalCenters = centers.length;
+            const totalCapacity = centers.reduce((sum, center) => sum + parseInt(center['정원수']), 0);
+            const totalStaff = centers.reduce((sum, center) => sum + parseInt(center['보육교직원수']), 0);
+
+            document.getElementById('total-centers').textContent = totalCenters;
+            document.getElementById('total-capacity').textContent = totalCapacity;
+            document.getElementById('total-staff').textContent = totalStaff;
+        }
+
+        // 차트 그리기
+        function drawCharts() {
+            const typeCounts = centers.reduce((counts, center) => {
+                const type = center['어린이집유형구분'];
+                counts[type] = (counts[type] || 0) + 1;
+                return counts;
+            }, {});
+
+            const labels = Object.keys(typeCounts);
+            const data = Object.values(typeCounts);
+            const backgroundColors = ['#60a5fa', '#fcd34d', '#f87171', '#34d399'];
+            
+            new Chart(document.getElementById('typeChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: backgroundColors
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    family: 'Noto Sans KR'
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 테이블 렌더링
+        function renderTable(data) {
+            const tableBody = document.getElementById('table-body');
+            tableBody.innerHTML = '';
+            data.forEach(center => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50';
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">${center['어린이집명']}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${center['어린이집유형구분']}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${center['정원수']}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${center['보육교직원수']}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${center['놀이터수']}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${center['CCTV설치수']}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${center['통학차량운영여부'] === 'Y' ? '✅' : '❌'}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500 truncate max-w-xs">${center['소재지도로명주소']}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // 검색 및 필터링 기능
+        function filterData() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            const selectedType = document.getElementById('type-filter').value;
+            
+            const filtered = centers.filter(center => {
+                const matchesSearch = center['어린이집명'].toLowerCase().includes(searchTerm);
+                const matchesType = selectedType === '전체' || center['어린이집유형구분'] === selectedType;
+                return matchesSearch && matchesType;
+            });
+            renderTable(filtered);
+        }
+
+        document.getElementById('search-input').addEventListener('keyup', filterData);
+        document.getElementById('type-filter').addEventListener('change', filterData);
+
+        // 초기화
+        window.onload = function() {
+            updateSummaryCards();
+            drawCharts();
+            renderTable(centers);
+        };
+    </script>
+</body>
+</html>
